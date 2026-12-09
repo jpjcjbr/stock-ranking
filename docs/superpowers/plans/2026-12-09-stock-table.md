@@ -200,9 +200,9 @@ test("pt-BR formatting", () => {
 });
 ```
 
-- [ ] **Step 2: Run `node --test tests/`.** Expected: FAIL.
+- [ ] **Step 2: Run `node --test tests/*.test.mjs`.** Expected: FAIL.
 - [ ] **Step 3: Implement `table.js`** using `Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })`.
-- [ ] **Step 4: Run `node --test tests/`.** Expected: PASS.
+- [ ] **Step 4: Run `node --test tests/*.test.mjs`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat: table sort, filter and pt-BR formatting`.
 
 ### Task 4: The page (`index.html`, `app.js`)
@@ -223,7 +223,7 @@ test("pt-BR formatting", () => {
 - Create: `.github/workflows/update-data.yml`, `.github/workflows/tests.yml`, `README.md`
 
 - [ ] **Step 1: `update-data.yml`.** Triggers: `schedule: cron "0 22 * * 1-5"` and `workflow_dispatch`. `permissions: contents: write`. Steps: checkout, set up Python 3.12, `pip install -r requirements.txt`, `python -m scraper.main`, then commit `data/` as `github-actions[bot]` only if something changed, and push.
-- [ ] **Step 2: `tests.yml`.** On push and pull request: run `python -m pytest -q` and `node --test tests/`.
+- [ ] **Step 2: `tests.yml`.** On push and pull request: run `python -m pytest -q` and `node --test tests/*.test.mjs`.
 - [ ] **Step 3: Validate the YAML.** Run `python -c "import yaml,sys;[yaml.safe_load(open(f)) for f in sys.argv[1:]]" .github/workflows/*.yml`. Expected: no error.
 - [ ] **Step 4: `README.md`.** Cover what the project does, the data source, the schedule, how to run it locally, and how to turn on Pages (Settings → Pages → Deploy from branch → `main` / root).
 - [ ] **Step 5: Run all tests and commit** `ci: daily data update and tests`.
