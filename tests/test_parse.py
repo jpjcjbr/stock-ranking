@@ -42,3 +42,11 @@ def test_unknown_header_raises(fixture_html):
 def test_missing_table_raises():
     with pytest.raises(ParseError):
         parse_table("<html><body>Erro</body></html>")
+
+
+def test_header_with_br_and_no_space_still_matches(fixture_html):
+    html = fixture_html.replace(">Dív.Líq/ Patrim.<", ">Dív.Líq/<br>Patrim.<").replace(
+        ">Mrg Bruta<", ">Mrg<br>Bruta<"
+    )
+    rows = parse_table(html)
+    assert rows[0]["div_liq_patrim"] == 0.85 and rows[0]["mrg_bruta"] == 52.1

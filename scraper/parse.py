@@ -49,7 +49,12 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-_LABEL_TO_COLUMN = {_norm(c["label"]): c for c in COLUMNS}
+def _match_key(text: str) -> str:
+    """Headers are compared with all whitespace removed, so '<br>' or extra spaces don't matter."""
+    return re.sub(r"\s+", "", text)
+
+
+_LABEL_TO_COLUMN = {_match_key(c["label"]): c for c in COLUMNS}
 
 
 def parse_br_number(text: str) -> float | None:
@@ -76,13 +81,14 @@ def parse_table(html: str) -> list[dict]:
     table = tables[0]
 
     headers = [_norm(th.text_content()) for th in table.xpath(".//thead//th")]
-    unknown = [h for h in headers if h not in _LABEL_TO_COLUMN]
+    keys = [_match_key(h) for h in headers]
+    unknown = [h for h, k in zip(headers, keys) if k not in _LABEL_TO_COLUMN]
     if unknown:
         raise UnknownHeaderError(f"Unknown column header(s): {', '.join(unknown)}")
-    missing = [c["label"] for c in COLUMNS if _norm(c["label"]) not in headers]
+    missing = [c["label"] for c in COLUMNS if _match_key(c["label"]) not in keys]
     if missing:
         raise ParseError(f"Missing column header(s): {', '.join(missing)}")
-    columns = [_LABEL_TO_COLUMN[h] for h in headers]
+    columns = [_LABEL_TO_COLUMN[k] for k in keys]
 
     rows: list[dict] = []
     for tr in table.xpath(".//tbody/tr"):
