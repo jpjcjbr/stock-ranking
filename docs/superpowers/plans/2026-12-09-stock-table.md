@@ -64,7 +64,7 @@ Headers are matched after collapsing whitespace.
 - Create: `scraper/__init__.py`, `scraper/parse.py`, `tests/test_parse.py`, `tests/fixtures/resultado_sample.html`, `requirements.txt`, `.gitignore`
 
 **Interfaces:**
-- Produces: `COLUMNS: list[dict]` (keys `key`, `label`, `kind`, in the column map order); `parse_br_number(text: str) -> float | None`; `parse_table(html: str) -> list[dict]` (one dict per row with every column key; ticker is a str); `filter_active(rows: list[dict]) -> list[dict]`; `class ParseError(Exception)`.
+- Produces: `COLUMNS: list[dict]` (keys `key`, `label`, `kind`, in the column map order); `parse_br_number(text: str) -> float | None`; `parse_table(html: str) -> list[dict]` (one dict per row with every column key; ticker is a str); `filter_active(rows: list[dict]) -> list[dict]`; `class ParseError(Exception)`; `class UnknownHeaderError(ParseError)` (raised for an unrecognized header).
 
 - [ ] **Step 1: Write the fixture and the failing tests.** The fixture is a minimal `<table id="resultado">` with the exact 22 headers and 4 rows: `PETR4` (normal values), `MNSA3` (negative values, e.g. `-208,15%`, `-9.105.000,00`), `IVTT3` (`cotacao` `0,00`), and `XPTO3` with `-` in `P/L` and a blank `ROE`. Tests:
 
@@ -87,7 +87,7 @@ def test_filter_active_drops_zero_price_or_liquidity():
     assert [r["ticker"] for r in filter_active(parse_table(FIXTURE))] == ["PETR4", "MNSA3", "XPTO3"]
 
 def test_unknown_header_raises():
-    with pytest.raises(ParseError, match="Novo Header"):
+    with pytest.raises(UnknownHeaderError, match="Novo Header"):
         parse_table(FIXTURE.replace("PSR", "Novo Header"))
 
 def test_missing_table_raises():
@@ -109,7 +109,8 @@ def test_missing_table_raises():
 
 **Interfaces:**
 - Consumes: Task 1's `parse_table`, `filter_active`, `COLUMNS`, `ParseError`.
-- Produces: `fetch_html(url: str = SOURCE_URL, timeout: int = 60) -> str` (raises on non-200); `build_outputs(html: str, out_dir: Path, today: str, min_rows: int = 200) -> int` (returns rows written); `class TooFewRowsError(Exception)`; a CLI with `python -m scraper.main` that fetches, calls `build_outputs(html, Path("data"), date.today().isoformat())` and exits non-zero on any error.
+- Produces: `fetch_html(url: str = SOURCE_URL, timeout: int = 60) -> str` (raises on non-200); `build_outputs(html: str, out_dir: Path, today: str, min_rows: int = 200) -> int` (returns rows written); `class TooFewRowsError(Exception)`; `run_with_retries(fetch: Callable[[], str], out_dir: Path, today: str, attempts: int = 5, wait: Callable[[int], None] = default_wait, min_rows: int = 200) -> int`; a CLI with `python -m scraper.main` that calls `run_with_retries(fetch_html, Path("data"), date.today().isoformat())` and exits non-zero on any error.
+- Retry rule (owner request): up to **5 attempts in total**, retrying the whole fetch → parse → validate cycle on any error (network error, non-200, page without the table, too few rows). The exception is an unknown column header (`UnknownHeaderError`, a subclass of `ParseError` from Task 1), which fails at once because retrying can't fix it. `default_wait(attempt)` sleeps `30 * 2 ** (attempt - 1)` seconds (30, 60, 120, 240) between attempts. Every failed attempt is logged. After the 5th failure the last error is raised.
 
 - [ ] **Step 1: Write the failing tests** (no network; they use Task 1's fixture):
 
@@ -133,6 +134,34 @@ def test_error_page_leaves_existing_files(tmp_path):
     with pytest.raises(ParseError):
         build_outputs("<html>Erro</html>", tmp_path, "2026-12-09", min_rows=1)
     assert json.loads((tmp_path / "latest.json").read_text())["old"] is True
+
+def test_retries_until_success(tmp_path):
+    calls, waits = [], []
+    def fetch():
+        calls.append(1)
+        if len(calls) < 4:
+            raise requests.ConnectionError("boom")
+        return FIXTURE
+    assert run_with_retries(fetch, tmp_path, "2026-12-09", wait=waits.append, min_rows=1) == 3
+    assert len(calls) == 4 and waits == [1, 2, 3]
+
+def test_gives_up_after_five_attempts(tmp_path):
+    calls = []
+    def fetch():
+        calls.append(1)
+        return "<html>Erro</html>"
+    with pytest.raises(ParseError):
+        run_with_retries(fetch, tmp_path, "2026-12-09", wait=lambda n: None, min_rows=1)
+    assert len(calls) == 5 and not (tmp_path / "latest.json").exists()
+
+def test_unknown_header_is_not_retried(tmp_path):
+    calls = []
+    def fetch():
+        calls.append(1)
+        return FIXTURE.replace("PSR", "Novo Header")
+    with pytest.raises(UnknownHeaderError):
+        run_with_retries(fetch, tmp_path, "2026-12-09", wait=lambda n: None, min_rows=1)
+    assert len(calls) == 1
 ```
 
 - [ ] **Step 2: Run `python -m pytest tests/test_main.py -v`.** Expected: FAIL.
