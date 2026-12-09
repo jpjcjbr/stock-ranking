@@ -19,7 +19,7 @@ from typing import Callable
 from zoneinfo import ZoneInfo
 
 from scraper.fetch import fetch_html
-from scraper.parse import COLUMNS, UnknownHeaderError, filter_active, parse_table
+from scraper.parse import COLUMNS, PermanentParseError, filter_active, parse_table
 
 log = logging.getLogger("scraper")
 
@@ -48,6 +48,11 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
+def _to_json(payload: dict) -> str:
+    """Strict JSON: NaN/Infinity raise ValueError instead of producing invalid JSON."""
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
 def build_outputs(html: str, out_dir: Path, today: str, min_rows: int = MIN_ROWS) -> int:
     """Parse and validate everything first; only then write files. Returns rows written."""
     rows = filter_active(parse_table(html))
@@ -55,7 +60,7 @@ def build_outputs(html: str, out_dir: Path, today: str, min_rows: int = MIN_ROWS
         raise TooFewRowsError(f"Only {len(rows)} active rows (minimum {min_rows})")
 
     payload = {"updated_at": today, "columns": COLUMNS, "rows": rows}
-    json_text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    json_text = _to_json(payload)
 
     keys = [c["key"] for c in COLUMNS]
     buf = io.StringIO()
@@ -83,8 +88,8 @@ def run_with_retries(
             n = build_outputs(fetch(), out_dir, today, min_rows=min_rows)
             log.info("Attempt %d/%d succeeded: %d rows written", attempt, attempts, n)
             return n
-        except UnknownHeaderError:
-            log.error("Fundamentus changed its columns; not retrying")
+        except PermanentParseError as exc:
+            log.error("Page content is wrong (%s); not retrying", exc)
             raise
         except Exception as exc:
             log.warning("Attempt %d/%d failed: %s", attempt, attempts, exc)

@@ -32,8 +32,19 @@ _COLUMN_SPEC = [
     ("Cresc. Rec.5a", "cresc_rec_5a", "percent"),
 ]
 
+# Fundamentus prints these with 3 decimals ("0,987").
+_THREE_DECIMALS = {"psr", "p_ativo"}
+
+# Valuation ratios where Fundamentus shows "0,00" when it has no value.
+ZERO_MEANS_MISSING = {
+    "pl", "pvp", "psr", "p_ativo", "p_cap_giro", "p_ebit",
+    "p_ativ_circ_liq", "ev_ebit", "ev_ebitda",
+}
+
 COLUMNS: list[dict] = [
-    {"key": key, "label": label, "kind": kind} for label, key, kind in _COLUMN_SPEC
+    {"key": key, "label": label, "kind": kind}
+    | ({"decimals": 3} if key in _THREE_DECIMALS else {})
+    for label, key, kind in _COLUMN_SPEC
 ]
 
 
@@ -41,8 +52,19 @@ class ParseError(Exception):
     """The page could not be turned into the expected table."""
 
 
-class UnknownHeaderError(ParseError):
+class PermanentParseError(ParseError):
+    """The page has the table, but its content is wrong; retrying won't help."""
+
+
+class UnknownHeaderError(PermanentParseError):
     """The table has a header we don't recognise (the site changed)."""
+
+
+class MalformedDataError(PermanentParseError):
+    """A header is missing, a row has the wrong number of cells, or a cell isn't a number."""
+
+
+_NUMBER_RE = re.compile(r"^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$")
 
 
 def _norm(text: str) -> str:
@@ -62,11 +84,9 @@ def parse_br_number(text: str) -> float | None:
     s = _norm(text or "").replace("%", "").strip()
     if s in ("", "-"):
         return None
-    s = s.replace(".", "").replace(",", ".")
-    try:
-        return float(s)
-    except ValueError as exc:
-        raise ParseError(f"Not a number: {text!r}") from exc
+    if not _NUMBER_RE.match(s):
+        raise MalformedDataError(f"Not a number: {text!r}")
+    return float(s.replace(".", "").replace(",", "."))
 
 
 def parse_table(html: str) -> list[dict]:
@@ -87,19 +107,25 @@ def parse_table(html: str) -> list[dict]:
         raise UnknownHeaderError(f"Unknown column header(s): {', '.join(unknown)}")
     missing = [c["label"] for c in COLUMNS if _match_key(c["label"]) not in keys]
     if missing:
-        raise ParseError(f"Missing column header(s): {', '.join(missing)}")
+        raise MalformedDataError(f"Missing column header(s): {', '.join(missing)}")
     columns = [_LABEL_TO_COLUMN[k] for k in keys]
 
     rows: list[dict] = []
     for tr in table.xpath(".//tbody/tr"):
         cells = [_norm(td.text_content()) for td in tr.xpath("./td")]
         if len(cells) != len(columns):
-            raise ParseError(
+            raise MalformedDataError(
                 f"Row has {len(cells)} cells, expected {len(columns)}: {cells[:1]}"
             )
         row = {}
         for col, cell in zip(columns, cells):
-            row[col["key"]] = cell if col["kind"] == "text" else parse_br_number(cell)
+            if col["kind"] == "text":
+                row[col["key"]] = cell
+                continue
+            value = parse_br_number(cell)
+            if value == 0 and col["key"] in ZERO_MEANS_MISSING:
+                value = None
+            row[col["key"]] = value
         rows.append(row)
     return rows
 

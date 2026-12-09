@@ -4,7 +4,7 @@ import pytest
 import requests
 
 from scraper.main import TooFewRowsError, build_outputs, run_with_retries
-from scraper.parse import COLUMNS, ParseError, UnknownHeaderError
+from scraper.parse import COLUMNS, MalformedDataError, ParseError, UnknownHeaderError
 
 
 def test_build_outputs_writes_json_and_csv(tmp_path, fixture_html):
@@ -68,3 +68,23 @@ def test_unknown_header_is_not_retried(tmp_path, fixture_html):
     with pytest.raises(UnknownHeaderError):
         run_with_retries(fetch, tmp_path, "2026-12-09", wait=lambda n: None, min_rows=1)
     assert len(calls) == 1
+
+
+def test_malformed_cell_is_not_retried(tmp_path, fixture_html):
+    calls = []
+
+    def fetch():
+        calls.append(1)
+        return fixture_html.replace("<td>38,50</td>", "<td>abc</td>", 1)
+
+    with pytest.raises(MalformedDataError):
+        run_with_retries(fetch, tmp_path, "2026-12-09", wait=lambda n: None, min_rows=1)
+    assert len(calls) == 1
+
+
+def test_nan_never_reaches_json(tmp_path, fixture_html):
+    import scraper.main as m
+
+    rows = [{c["key"]: None for c in COLUMNS} | {"ticker": "X", "cotacao": float("nan"), "liq_2meses": 1.0}]
+    with pytest.raises(ValueError):
+        m._to_json({"updated_at": "2026-12-09", "columns": COLUMNS, "rows": rows})

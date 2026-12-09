@@ -38,3 +38,8 @@ test("pt-BR formatting", () => {
   assert.equal(formatValue("PETR4", "text"), "PETR4");
   assert.equal(formatValue(null, "number"), "–");
 });
+
+test("custom decimals", () => {
+  assert.equal(formatValue(0.987, "number", 3), "0,987");
+  assert.equal(formatValue(12.3, "percent", 2), "12,30%");
+});

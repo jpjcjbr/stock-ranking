@@ -1,9 +1,15 @@
 // Pure table helpers: sorting, filtering and pt-BR number formatting.
 
-const fmt = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const formatters = new Map();
+function formatter(decimals) {
+  if (!formatters.has(decimals)) {
+    formatters.set(
+      decimals,
+      new Intl.NumberFormat("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
+    );
+  }
+  return formatters.get(decimals);
+}
 
 const isMissing = (v) => v === null || v === undefined || v === "";
 
@@ -35,9 +41,9 @@ export function filterRows(rows, { query = "", minLiq = 0 } = {}) {
 }
 
 /** Format a cell for display. Missing values show as an en dash. */
-export function formatValue(value, kind) {
+export function formatValue(value, kind, decimals = 2) {
   if (isMissing(value)) return "–";
   if (kind === "text") return String(value);
-  const text = fmt.format(value);
+  const text = formatter(decimals).format(value);
   return kind === "percent" ? `${text}%` : text;
 }

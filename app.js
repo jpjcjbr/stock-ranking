@@ -55,7 +55,7 @@ function renderBody() {
         a.textContent = value;
         td.appendChild(a);
       } else {
-        td.textContent = formatValue(value, col.kind);
+        td.textContent = formatValue(value, col.kind, col.decimals ?? 2);
       }
       tr.appendChild(td);
     }

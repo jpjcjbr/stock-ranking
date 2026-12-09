@@ -42,5 +42,6 @@ jobs:
             echo "No changes in data."
           else
             git commit -m "data: update $(TZ=America/Sao_Paulo date +%F)"
+            git pull --rebase origin main
             git push
           fi

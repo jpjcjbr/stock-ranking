@@ -2,6 +2,7 @@ import pytest
 
 from scraper.parse import (
     COLUMNS,
+    MalformedDataError,
     ParseError,
     UnknownHeaderError,
     filter_active,
@@ -50,3 +51,28 @@ def test_header_with_br_and_no_space_still_matches(fixture_html):
     )
     rows = parse_table(html)
     assert rows[0]["div_liq_patrim"] == 0.85 and rows[0]["mrg_bruta"] == 52.1
+
+
+def test_non_numeric_words_are_rejected():
+    for bad in ("nan", "inf", "-inf", "1e3", "abc"):
+        with pytest.raises(MalformedDataError):
+            parse_br_number(bad)
+
+
+def test_zero_valuation_ratio_means_missing(fixture_html):
+    rows = {r["ticker"]: r for r in parse_table(fixture_html)}
+    mnsa = rows["MNSA3"]
+    for key in ("pl", "pvp", "psr", "p_ativo", "p_cap_giro", "p_ebit", "p_ativ_circ_liq", "ev_ebit", "ev_ebitda"):
+        assert mnsa[key] is None, key
+    assert mnsa["div_yield"] == 0.0  # 0% dividend yield is a real value
+    assert rows["PETR4"]["pl"] == 5.12
+
+
+def test_three_decimal_ratios_are_marked():
+    decimals = {c["key"]: c.get("decimals", 2) for c in COLUMNS}
+    assert decimals["psr"] == 3 and decimals["p_ativo"] == 3 and decimals["pl"] == 2
+
+
+def test_wrong_cell_count_is_malformed(fixture_html):
+    with pytest.raises(MalformedDataError):
+        parse_table(fixture_html.replace("<td>38,50</td>", "", 1))

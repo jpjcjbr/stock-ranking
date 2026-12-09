@@ -61,7 +61,12 @@ later phase adds a ranking based on Joel Greenblatt's Magic Formula.
 
 - Active rows: drop any row where `Cotação` is 0 or `Liq.2meses` is 0.
 - Percentages are stored as percent numbers (`"12,5%"` becomes `12.5`).
-- Blank or `-` cells become `null`.
+- Blank or `-` cells become `null`. So does `0,00` in the valuation ratios
+  (P/L, P/VP, PSR, P/Ativo, P/Cap.Giro, P/EBIT, P/Ativ Circ.Liq, EV/EBIT,
+  EV/EBITDA), because Fundamentus uses 0 there to mean "no value". A 0%
+  dividend yield and 0% margins stay 0.
+- Cells that aren't valid Brazilian numbers (for example `nan`) fail the job
+  at once, without retrying. PSR and P/Ativo display with 3 decimals.
 - `data/latest.json` has the shape
   `{"updated_at": "YYYY-MM-DD", "columns": [{"key", "label", "kind"}], "rows": [{...}]}`,
   where `kind` is one of `text`, `number`, `percent` or `money`.
