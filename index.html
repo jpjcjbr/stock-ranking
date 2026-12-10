@@ -39,6 +39,26 @@
     td.neg { color: var(--neg); }
     td a { color: inherit; text-decoration: none; }
     td a:hover { color: var(--accent); text-decoration: underline; }
+    .btn { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--head); color: var(--fg); cursor: pointer; }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.link { border: none; background: none; padding: 4px 6px; color: var(--accent); }
+    details.panel { position: relative; }
+    details.panel > summary { list-style: none; }
+    details.panel > summary::-webkit-details-marker { display: none; }
+    details.panel[open] > summary { border-color: var(--accent); color: var(--accent); }
+    .pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; background: var(--head); border: 1px solid var(--line); border-radius: 8px; padding: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.12); width: min(92vw, 460px); }
+    .colgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 12px; margin-bottom: 10px; }
+    .colgrid label { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--fg); }
+    .pop-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .frow { display: grid; grid-template-columns: 1fr 90px 90px 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .frow select, .frow input { font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); width: 100%; }
+    .frow .unit { grid-column: 1 / -1; margin-top: -4px; font-size: 11px; color: var(--muted); }
+    .hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+    .chip { font-size: 12px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--row-alt); border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 4px; }
+    .chip button { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
+    .chip button:hover { color: var(--neg); }
+    @media (max-width: 600px) { .pop { position: fixed; top: auto; left: 4vw; right: 4vw; width: auto; } }
     .error { padding: 16px; color: var(--neg); }
     footer { padding: 10px 16px; color: var(--muted); font-size: 12px; }
     footer a { color: inherit; }
@@ -54,10 +74,32 @@
       <input id="search" type="search" placeholder="ex.: PETR" autocomplete="off">
     </label>
     <label>Liquidez mínima (R$)
-      <input id="minliq" type="number" min="0" step="100000" placeholder="0">
+      <input id="minliq" type="text" inputmode="decimal" placeholder="ex.: 1.000.000" autocomplete="off">
     </label>
+    <details class="panel" id="colpanel">
+      <summary class="btn" id="colbtn">Colunas</summary>
+      <div class="pop">
+        <div class="colgrid" id="colgrid"></div>
+        <div class="pop-actions">
+          <button type="button" class="btn" id="colsdefault">Padrão</button>
+          <button type="button" class="btn" id="colsall">Todas</button>
+        </div>
+      </div>
+    </details>
+    <details class="panel" id="filterpanel">
+      <summary class="btn" id="filterbtn">Filtros</summary>
+      <div class="pop">
+        <p class="hint">Deixe mínimo ou máximo em branco para não limitar. Percentuais em % (ex.: 10 = 10%).</p>
+        <div id="filterrows"></div>
+        <div class="pop-actions">
+          <button type="button" class="btn" id="addfilter">+ Adicionar filtro</button>
+          <button type="button" class="btn link" id="clearfilters">Limpar filtros</button>
+        </div>
+      </div>
+    </details>
     <span id="count"></span>
   </div>
+  <div class="chips" id="chips"></div>
   <div class="wrap">
     <table>
       <thead><tr id="head"></tr></thead>

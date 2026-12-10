@@ -43,3 +43,41 @@ test("custom decimals", () => {
   assert.equal(formatValue(0.987, "number", 3), "0,987");
   assert.equal(formatValue(12.3, "percent", 2), "12,30%");
 });
+
+import { DEFAULT_VISIBLE, visibleColumns, parseInputNumber } from "../table.js";
+
+test("default visible columns", () => {
+  assert.deepEqual(DEFAULT_VISIBLE, [
+    "ticker", "cotacao", "pl", "pvp", "ev_ebit", "ev_ebitda", "roic", "roe", "liq_2meses", "patrim_liq",
+  ]);
+});
+
+test("visibleColumns keeps source order and always shows ticker", () => {
+  const cols = [{ key: "ticker" }, { key: "cotacao" }, { key: "pl" }, { key: "roe" }];
+  assert.deepEqual(visibleColumns(cols, ["roe", "cotacao"]).map((c) => c.key), ["ticker", "cotacao", "roe"]);
+  assert.deepEqual(visibleColumns(cols, []).map((c) => c.key), ["ticker"]);
+});
+
+test("range filters: min, max, both; missing values are excluded", () => {
+  const rows = [
+    { ticker: "A", roic: 5, pl: 3 },
+    { ticker: "B", roic: 15, pl: 8 },
+    { ticker: "C", roic: null, pl: 12 },
+  ];
+  const t = (ranges) => filterRows(rows, { ranges }).map((r) => r.ticker);
+  assert.deepEqual(t({ roic: { min: 10 } }), ["B"]);
+  assert.deepEqual(t({ pl: { max: 8 } }), ["A", "B"]);
+  assert.deepEqual(t({ pl: { min: 4, max: 20 }, roic: { min: 0 } }), ["B"]);
+  assert.deepEqual(t({ roic: { min: null, max: null } }), ["A", "B", "C"]);
+});
+
+test("parseInputNumber understands pt-BR and plain input", () => {
+  assert.equal(parseInputNumber(""), null);
+  assert.equal(parseInputNumber("  "), null);
+  assert.equal(parseInputNumber("10"), 10);
+  assert.equal(parseInputNumber("-2,5"), -2.5);
+  assert.equal(parseInputNumber("1.000.000"), 1000000);
+  assert.equal(parseInputNumber("1.000.000,50"), 1000000.5);
+  assert.equal(parseInputNumber("0.5"), 0.5);
+  assert.equal(parseInputNumber("abc"), null);
+});

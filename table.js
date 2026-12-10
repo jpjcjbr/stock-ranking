@@ -29,15 +29,52 @@ export function sortRows(rows, key, dir = "asc") {
   });
 }
 
-/** Ticker search (trimmed, case-insensitive) and minimum 2-month liquidity. */
-export function filterRows(rows, { query = "", minLiq = 0 } = {}) {
+/** Columns shown when the visitor hasn't chosen any. */
+export const DEFAULT_VISIBLE = [
+  "ticker", "cotacao", "pl", "pvp", "ev_ebit", "ev_ebitda", "roic", "roe", "liq_2meses", "patrim_liq",
+];
+
+/** Columns to show, in source order. The ticker column is always shown. */
+export function visibleColumns(columns, visibleKeys) {
+  const keep = new Set(visibleKeys);
+  return columns.filter((c) => c.key === "ticker" || keep.has(c.key));
+}
+
+/**
+ * Ticker search (trimmed, case-insensitive), minimum 2-month liquidity, and
+ * per-column ranges: { key: { min, max } }. A row with no value in a filtered
+ * column is left out.
+ */
+export function filterRows(rows, { query = "", minLiq = 0, ranges = {} } = {}) {
   const q = String(query).trim().toUpperCase();
   const min = Number(minLiq) || 0;
+  const active = Object.entries(ranges).filter(
+    ([, r]) => r && (typeof r.min === "number" || typeof r.max === "number"),
+  );
   return rows.filter((r) => {
     if (q && !String(r.ticker ?? "").toUpperCase().includes(q)) return false;
     if (min > 0 && !((r.liq_2meses ?? 0) >= min)) return false;
+    for (const [key, { min: lo, max: hi }] of active) {
+      const v = r[key];
+      if (isMissing(v)) return false;
+      if (typeof lo === "number" && v < lo) return false;
+      if (typeof hi === "number" && v > hi) return false;
+    }
     return true;
   });
+}
+
+/** Read a number typed by a person: "1.000.000", "-2,5", "0.5". Empty or invalid -> null. */
+export function parseInputNumber(text) {
+  let s = String(text ?? "").trim().replace(/\s/g, "");
+  if (!s) return null;
+  if (s.includes(",")) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, "");
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  return Number(s);
 }
 
 /** Format a cell for display. Missing values show as an en dash. */

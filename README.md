@@ -19,6 +19,11 @@ automatically every weekday.
 - `index.html`, `app.js` and `table.js` are the page itself. Click a column
   header to sort, and click it again to reverse the order. You can also
   search by ticker and set a minimum liquidity.
+- By default the table shows Papel, Cotação, P/L, P/VP, EV/EBIT, EV/EBITDA,
+  ROIC, ROE, Liq.2meses and Patrim. Líq. **Colunas** adds or removes columns.
+  **Filtros** sets a minimum and/or maximum for any numeric column, and each
+  active filter shows as a tag you can remove. Your browser remembers the
+  columns and filters you choose.
 
 ## Running locally
 
